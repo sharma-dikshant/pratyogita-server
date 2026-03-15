@@ -1,0 +1,70 @@
+services:
+  # ── MongoDB ────────────────────────────────────────────────────────────────
+  mongodb:
+    image: mongo:7
+    container_name: pratyogita-mongo
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_DATABASE: pratyogita
+    volumes:
+      - mongo_data:/data/db
+    ports:
+      - "27017:27017"          # expose locally for dev tools (e.g. Compass)
+    networks:
+      - pratyogita-net
+
+  # ── FastAPI Bot ────────────────────────────────────────────────────────────
+  bot:
+    build:
+      context: ./bot
+      dockerfile: Dockerfile
+    container_name: pratyogita-bot
+    restart: unless-stopped
+    env_file:
+      - ./bot/.env              # must contain GEMINI_API_KEY
+    ports:
+      - "8000:8000"
+    networks:
+      - pratyogita-net
+
+  # ── Express Server ─────────────────────────────────────────────────────────
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: pratyogita-server
+    restart: unless-stopped
+    environment:
+      PORT: 3000
+      MONGODB_URI: mongodb://mongodb:27017/pratyogita
+      BOT_BASE_URL: http://bot:8000
+    depends_on:
+      - mongodb
+      - bot
+    ports:
+      - "3000:3000"
+    networks:
+      - pratyogita-net
+
+  # ── React Frontend (nginx) ─────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: pratyogita-frontend
+    restart: unless-stopped
+    depends_on:
+      - server
+    ports:
+      - "80:80"
+    networks:
+      - pratyogita-net
+
+# ── Volumes ────────────────────────────────────────────────────────────────────
+volumes:
+  mongo_data:
+
+# ── Networks ───────────────────────────────────────────────────────────────────
+networks:
+  pratyogita-net:
+    driver: bridge
